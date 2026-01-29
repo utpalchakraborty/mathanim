@@ -10,9 +10,63 @@ class TimesTablesVisualization(Scene):
         hue = i / n
         return ManimColor.from_hsv((hue, 0.8, 1.0))
 
+    def create_times_table_pattern(self, n, multiplier, circle_radius=2.5):
+        """Create a VGroup with circle and all lines for a times table."""
+        circle = Circle(radius=circle_radius, color=WHITE, stroke_width=1)
+        lines = VGroup()
+
+        for i in range(n):
+            end_idx = (i * multiplier) % n
+            if i == end_idx:
+                continue  # Skip self-connections
+
+            start_angle = i * TAU / n - PI/2
+            end_angle = end_idx * TAU / n - PI/2
+
+            start_point = circle.point_at_angle(start_angle)
+            end_point = circle.point_at_angle(end_angle)
+
+            hue = i / n
+            color = ManimColor.from_hsv((hue, 0.8, 1.0))
+            line = Line(start_point, end_point, color=color, stroke_width=1.5)
+            lines.add(line)
+
+        return VGroup(circle, lines)
+
+    def animate_hop(self, start_idx, end_idx):
+        """Animate visual 'hop' from start to end point around circle."""
+        # Create arc path for the hop
+        start_angle = start_idx * TAU / self.n - PI/2
+        end_angle = end_idx * TAU / self.n - PI/2
+
+        # Determine direction (always go clockwise for multiplier hops)
+        if end_angle <= start_angle:
+            end_angle += TAU
+
+        # Create hopping dot
+        hop_dot = Dot(color=YELLOW, radius=0.12)
+        hop_dot.move_to(self.circle.point_at_angle(start_angle))
+
+        self.play(FadeIn(hop_dot), run_time=0.3)
+
+        # Animate along arc
+        arc = Arc(
+            radius=2.5,
+            start_angle=start_angle,
+            angle=end_angle - start_angle,
+            arc_center=ORIGIN
+        )
+        self.play(MoveAlongPath(hop_dot, arc), run_time=1.0)
+        self.play(FadeOut(hop_dot), run_time=0.3)
+
     def construct(self):
         self.show_hook()
         self.show_ten_points()
+        self.show_times_two_ten()
+        self.morph_to_hundred()
+        self.show_times_three()
+        self.show_cusp_pattern()
+        self.show_closing()
 
     def show_hook(self):
         """Scene 1: Teaser showing beautiful cardioid, then title."""
@@ -98,3 +152,250 @@ class TimesTablesVisualization(Scene):
         self.wait(2)
 
         self.current_caption = caption2
+
+    def show_times_two_ten(self):
+        """Scene 2b: Show ×2 pattern with visual counting on 10 points."""
+        self.lines_10 = VGroup()
+        multiplier = 2
+
+        # Update caption
+        caption = Text("Now let's multiply by 2...", font_size=28)
+        caption.to_edge(DOWN)
+        self.play(FadeOut(self.current_caption), FadeIn(caption), run_time=1)
+        self.wait(1.5)
+
+        # First few lines with full animation (1, 2, 3, 4)
+        slow_points = [1, 2, 3, 4]
+        for i in slow_points:
+            end_idx = (i * multiplier) % self.n
+
+            self.play(self.points[i].animate.scale(1.3).set_color(YELLOW), run_time=0.4)
+
+            caption_text = f"{i} goes to {end_idx}"
+            new_caption = Text(caption_text, font_size=28)
+            new_caption.to_edge(DOWN)
+            self.play(FadeOut(caption), FadeIn(new_caption), run_time=0.5)
+            caption = new_caption
+
+            self.animate_hop(i, end_idx)
+
+            start_pos = self.points[i].get_center()
+            end_pos = self.points[end_idx].get_center()
+            line = Line(start_pos, end_pos, color=self.get_rainbow_color(i, self.n), stroke_width=3)
+            self.lines_10.add(line)
+
+            self.play(Create(line), run_time=0.6)
+            self.play(self.points[i].animate.scale(1/1.3).set_color(WHITE), run_time=0.2)
+            self.wait(0.5)
+
+        # The wraparound moment: 5 → 0
+        i = 5
+        end_idx = (i * multiplier) % self.n  # = 0
+
+        self.play(self.points[i].animate.scale(1.3).set_color(YELLOW), run_time=0.4)
+
+        wrap_caption = Text("5 goes to... 0! It wraps around", font_size=28)
+        wrap_caption.to_edge(DOWN)
+        self.play(FadeOut(caption), FadeIn(wrap_caption), run_time=0.8)
+
+        self.animate_hop(i, end_idx)
+
+        start_pos = self.points[i].get_center()
+        end_pos = self.points[end_idx].get_center()
+        line = Line(start_pos, end_pos, color=self.get_rainbow_color(i, self.n), stroke_width=3)
+        self.lines_10.add(line)
+
+        self.play(Create(line), run_time=0.6)
+        self.play(self.points[i].animate.scale(1/1.3).set_color(WHITE), run_time=0.2)
+        self.wait(1.5)
+
+        # Speed up remaining lines (6, 7, 8, 9)
+        finish_caption = Text("Let's finish the pattern", font_size=28)
+        finish_caption.to_edge(DOWN)
+        self.play(FadeOut(wrap_caption), FadeIn(finish_caption), run_time=0.8)
+
+        fast_points = [6, 7, 8, 9]
+        fast_lines = VGroup()
+        for i in fast_points:
+            end_idx = (i * multiplier) % self.n
+            start_pos = self.points[i].get_center()
+            end_pos = self.points[end_idx].get_center()
+            line = Line(start_pos, end_pos, color=self.get_rainbow_color(i, self.n), stroke_width=3)
+            fast_lines.add(line)
+            self.lines_10.add(line)
+
+        self.play(LaggedStart(*[Create(l) for l in fast_lines], lag_ratio=0.2), run_time=2)
+        self.wait(1)
+
+        # Pause on completed pattern
+        pattern_caption = Text("The ×2 pattern with 10 points", font_size=28)
+        pattern_caption.to_edge(DOWN)
+        self.play(FadeOut(finish_caption), FadeIn(pattern_caption), run_time=1)
+        self.wait(3)
+
+        self.current_caption = pattern_caption
+
+    def morph_to_hundred(self):
+        """Scene 3: Morph from 10 to 100 points, revealing cardioid."""
+        # Fade out labels
+        self.play(FadeOut(self.labels), run_time=1)
+
+        # Caption
+        caption = Text("What happens with more points?", font_size=28)
+        caption.to_edge(DOWN)
+        self.play(FadeOut(self.current_caption), FadeIn(caption), run_time=1)
+        self.wait(2)
+
+        # Create current state as a pattern group
+        current_pattern = VGroup(self.circle, self.lines_10, self.points)
+
+        # Morph through intermediate steps
+        caption2 = Text("100 points...", font_size=28)
+        caption2.to_edge(DOWN)
+        self.play(FadeOut(caption), FadeIn(caption2), run_time=1)
+
+        # Create patterns at different point counts
+        steps = [20, 50, 100]
+
+        for n in steps:
+            new_pattern = self.create_times_table_pattern(n, 2)
+            self.play(Transform(current_pattern, new_pattern), run_time=2)
+            self.wait(0.5)
+
+        self.wait(1)
+
+        # Reveal caption
+        reveal_caption = Text("A cardioid — shaped like a heart!", font_size=28)
+        reveal_caption.to_edge(DOWN)
+        self.play(FadeOut(caption2), FadeIn(reveal_caption), run_time=1)
+        self.wait(3)
+
+        self.current_pattern = current_pattern
+        self.current_caption = reveal_caption
+
+    def show_times_three(self):
+        """Scene 4: Show ×3 pattern creating a nephroid."""
+        # Transition caption
+        caption = Text("Now let's try ×3", font_size=28)
+        caption.to_edge(DOWN)
+        self.play(FadeOut(self.current_caption), FadeIn(caption), run_time=1)
+        self.wait(1.5)
+
+        # Create ×3 pattern at 100 points
+        times_3_pattern = self.create_times_table_pattern(100, 3)
+
+        # Fade out ×2, fade in ×3
+        self.play(FadeOut(self.current_pattern), run_time=1)
+        self.play(FadeIn(times_3_pattern), run_time=2)
+
+        # Nephroid caption
+        caption2 = Text("A nephroid — two loops!", font_size=28)
+        caption2.to_edge(DOWN)
+        self.play(FadeOut(caption), FadeIn(caption2), run_time=1)
+        self.wait(2)
+
+        # Brief comparison
+        caption3 = Text("Different multipliers, different shapes", font_size=28)
+        caption3.to_edge(DOWN)
+        self.play(FadeOut(caption2), FadeIn(caption3), run_time=1)
+        self.wait(2)
+
+        self.times_3_pattern = times_3_pattern
+        self.current_caption = caption3
+
+    def show_cusp_pattern(self):
+        """Scene 5: Reveal the pattern - ×k creates (k-1) cusps."""
+        # Transition from ×3
+        caption = Text("Do you see a pattern?", font_size=28)
+        caption.to_edge(DOWN)
+        self.play(FadeOut(self.current_caption), FadeIn(caption), run_time=1)
+        self.wait(1.5)
+
+        # Fade out ×3
+        self.play(FadeOut(self.times_3_pattern), run_time=1)
+
+        # Show ×2, ×3, ×4, ×5 side by side with cusp counts
+        patterns = []
+        labels = []
+        cusp_labels = []
+
+        multipliers = [2, 3, 4, 5]
+        cusps = [1, 2, 3, 4]
+        x_positions = [-4.5, -1.5, 1.5, 4.5]
+
+        for mult, cusp_count, x_pos in zip(multipliers, cusps, x_positions):
+            pattern = self.create_times_table_pattern(100, mult, circle_radius=1.2)
+            pattern.move_to([x_pos, 0.5, 0])
+            patterns.append(pattern)
+
+            label = Text(f"×{mult}", font_size=22)
+            label.next_to(pattern, UP, buff=0.2)
+            labels.append(label)
+
+            cusp_text = f"{cusp_count} cusp" if cusp_count == 1 else f"{cusp_count} cusps"
+            cusp_label = Text(cusp_text, font_size=18, color=YELLOW)
+            cusp_label.next_to(pattern, DOWN, buff=0.2)
+            cusp_labels.append(cusp_label)
+
+        # Animate them appearing
+        self.play(
+            *[FadeIn(p) for p in patterns],
+            *[FadeIn(l) for l in labels],
+            run_time=2
+        )
+        self.wait(1)
+
+        # Show cusp counts one by one
+        caption2 = Text("Count the cusps (pointy parts)...", font_size=28)
+        caption2.to_edge(DOWN)
+        self.play(FadeOut(caption), FadeIn(caption2), run_time=1)
+
+        for cusp_label in cusp_labels:
+            self.play(FadeIn(cusp_label), run_time=0.6)
+            self.wait(0.4)
+
+        self.wait(1.5)
+
+        # Reveal the pattern
+        caption3 = Text("×k creates (k - 1) cusps!", font_size=32, color=YELLOW)
+        caption3.to_edge(DOWN)
+        self.play(FadeOut(caption2), FadeIn(caption3), run_time=1)
+        self.wait(3)
+
+        # Store for cleanup
+        self.comparison_group = VGroup(*patterns, *labels, *cusp_labels)
+        self.current_caption = caption3
+
+    def show_closing(self):
+        """Scene 6: Gallery of patterns and end card."""
+        # Clear comparison
+        self.play(FadeOut(self.comparison_group), FadeOut(self.current_caption), run_time=1)
+
+        # Gallery caption
+        caption = Text("Every times table has its own shape", font_size=28)
+        caption.to_edge(DOWN)
+        self.play(FadeIn(caption), run_time=1)
+
+        # Quick montage through multipliers
+        current = self.create_times_table_pattern(100, 2)
+        self.play(FadeIn(current), run_time=0.5)
+
+        for mult in [3, 4, 5, 7, 9, 11, 13]:
+            new_pattern = self.create_times_table_pattern(100, mult)
+            self.play(Transform(current, new_pattern), run_time=0.7)
+
+        self.wait(1)
+
+        # End card
+        self.play(FadeOut(current), FadeOut(caption), run_time=1)
+
+        # Final cardioid
+        final_cardioid = self.create_times_table_pattern(100, 2)
+        self.play(FadeIn(final_cardioid), run_time=1.5)
+
+        end_caption = Text("What patterns will you find?", font_size=32, color=YELLOW)
+        end_caption.to_edge(DOWN)
+        self.play(FadeIn(end_caption), run_time=1)
+        self.wait(4)
+
+        self.play(FadeOut(final_cardioid), FadeOut(end_caption), run_time=2)
